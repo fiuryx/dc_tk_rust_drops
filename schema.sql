@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS campanas (
+  id TEXT PRIMARY KEY,
+  datos TEXT NOT NULL,
+  fin INTEGER NOT NULL,
+  fase TEXT NOT NULL,
+  mensaje_id TEXT,
+  huella TEXT NOT NULL,
+  recordado INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS estado (
+  clave TEXT PRIMARY KEY,
+  valor TEXT NOT NULL
+);

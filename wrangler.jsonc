@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dc-rust-drops",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "dc-rust-drops", "database_id": "3b00e305-a843-4988-bbe5-6418680d1e8d" }
+  ],
+  // El canal también se guarda como secreto para poder cambiarlo desde el panel sin volver a desplegar.
+  "vars": { "PUBLIC_URL": "https://dc-rust-drops.fiury-es.workers.dev" },
+  "observability": { "enabled": true }
+}
