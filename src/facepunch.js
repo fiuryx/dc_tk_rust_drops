@@ -24,22 +24,40 @@ const limpiar = (html = "") =>
     .replace(/\s+/g, " ")
     .trim();
 
-const atributo = (etiqueta, nombre) => limpiar(etiqueta.match(new RegExp(`\\s${nombre}="([^"]*)"`))?.[1]);
-const tieneClase = (etiqueta, clase) => atributo(etiqueta, "class").split(" ").includes(clase);
+const ATRIBUTOS = { class: /\sclass="([^"]*)"/, href: /\shref="([^"]*)"/, src: /\ssrc="([^"]*)"/ };
+const atributo = (etiqueta, nombre) => limpiar(etiqueta.match(ATRIBUTOS[nombre])?.[1]);
+const tieneClase = (etiqueta, clase) =>
+  (etiqueta.match(ATRIBUTOS.class)?.[1] ?? "").split(/\s+/).includes(clase);
+
+// Etiquetas de apertura con esa clase. Salta de aparición en aparición en vez de recorrer
+// toda la página: el plan gratis de Cloudflare solo da 10 ms de CPU por ejecución.
+function etiquetas(html, clase) {
+  const halladas = [];
+  for (let i = html.indexOf(clase); i !== -1; i = html.indexOf(clase, i + clase.length)) {
+    const inicio = html.lastIndexOf("<", i);
+    const fin = html.indexOf(">", i);
+    if (inicio === -1 || fin === -1) continue;
+    const texto = html.slice(inicio, fin + 1);
+    if (/^<\w/.test(texto) && tieneClase(texto, clase) && halladas.at(-1)?.index !== inicio)
+      halladas.push({ index: inicio, texto });
+  }
+  return halladas;
+}
 
 // Contenido de los elementos con esa clase. Sirve para los que no anidan otra etiqueta igual.
 const textos = (html, clase) =>
-  [...html.matchAll(/<(\w+)\b[^>]*>/g)]
-    .filter((m) => tieneClase(m[0], clase))
-    .map((m) => limpiar(html.slice(m.index + m[0].length).split(`</${m[1]}>`)[0]));
+  etiquetas(html, clase).map(({ index, texto }) => {
+    const cierre = html.indexOf(`</${texto.match(/\w+/)[0]}>`, index);
+    return limpiar(html.slice(index + texto.length, cierre === -1 ? undefined : cierre));
+  });
 
 const enlaceSeguro = (url) => (/^https:\/\/[^\s()<>]+$/.test(url) ? url : undefined);
 
 function streamersDe(html, claseEnlace, claseNombre) {
-  const enlaces = [...html.matchAll(/<a\b[^>]*>/g)].filter((m) => tieneClase(m[0], claseEnlace));
-  return enlaces.flatMap((m) => {
-    const [nombre] = textos(html.slice(m.index).split("</a>")[0], claseNombre);
-    return nombre ? [{ nombre, url: enlaceSeguro(atributo(m[0], "href")) }] : [];
+  return etiquetas(html, claseEnlace).filter((e) => e.texto.startsWith("<a ")).flatMap((e) => {
+    const cierre = html.indexOf("</a>", e.index);
+    const [nombre] = textos(html.slice(e.index, cierre === -1 ? undefined : cierre), claseNombre);
+    return nombre ? [{ nombre, url: enlaceSeguro(atributo(e.texto, "href")) }] : [];
   });
 }
 
@@ -50,14 +68,12 @@ function duracion(texto = "") {
 
 function leerDrops(html) {
   // Un equipo es una cabecera con sus miembros seguida de la caja del drop.
-  const marcas = [...html.matchAll(/<\w+\b[^>]*>/g)].filter(
-    (m) => tieneClase(m[0], "drop-box") || tieneClase(m[0], "team-header"),
-  );
+  const marcas = [...etiquetas(html, "drop-box"), ...etiquetas(html, "team-header")].sort((a, b) => a.index - b.index);
   let equipo = [];
   const drops = [];
   marcas.forEach((m, i) => {
     const bloque = html.slice(m.index, marcas[i + 1]?.index);
-    if (tieneClase(m[0], "team-header")) {
+    if (tieneClase(m.texto, "team-header")) {
       equipo = streamersDe(bloque, "tag", "username");
       return;
     }
@@ -82,13 +98,13 @@ function leerDrops(html) {
 }
 
 export function leerPagina(html, plataforma) {
-  const inicios = [...html.matchAll(/<div\b[^>]*>/g)].filter((m) => tieneClase(m[0], "campaign"));
+  const inicios = etiquetas(html, "campaign");
   if (!inicios.length) {
     // Sin campaña, la web solo muestra el título "Drops on Twitch/Kick".
     if (/class="[^"]*\bhero-title\b/.test(html) && !/class="[^"]*\bevent-title\b/.test(html)) return [];
     throw new Error(`${plataforma}: la web ha cambiado y no se reconoce`);
   }
-  const finCabecera = html.search(/<div\b[^>]*class="[^"]*\bsection\b/);
+  const finCabecera = etiquetas(html, "section")[0]?.index;
   const campanas = inicios.map((m, i) => {
     const bloque = html.slice(m.index, inicios[i + 1]?.index ?? (finCabecera > m.index ? finCabecera : undefined));
     const [titulo] = textos(bloque, "event-title");
@@ -112,7 +128,7 @@ export function leerPagina(html, plataforma) {
     if (campanas.findIndex((x) => x.id === c.id) !== i) c.id += `:${c.titulo.toLowerCase()}`;
   });
   // La lista de drops es común a la página: pertenece a la campaña visible.
-  const visible = campanas[Math.max(0, inicios.findIndex((m) => tieneClase(m[0], "is-active")))];
+  const visible = campanas[Math.max(0, inicios.findIndex((m) => tieneClase(m.texto, "is-active")))];
   visible.drops = leerDrops(html);
   visible.logo = html.match(/class="hero-visual">\s*<img src="(https:\/\/files\.facepunch\.com\/[^"]+)"/)?.[1];
   return campanas;
