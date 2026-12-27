@@ -4,7 +4,7 @@ Bot de Discord que avisa de los **drops de Rust en Twitch y Kick**. Funciona en 
 
 ## Qué hace
 
-Cada 10 minutos lee [twitch.facepunch.com](https://twitch.facepunch.com/) y [kick.facepunch.com](https://kick.facepunch.com/) y:
+Cada 8 horas (3:05, 11:05 y 19:05 UTC; las campañas suelen empezar a las 19:00 UTC) lee [twitch.facepunch.com](https://twitch.facepunch.com/) y [kick.facepunch.com](https://kick.facepunch.com/) y:
 
 - Avisa cuando se anuncia una campaña y cuando empieza, con fechas, lista de drops, horas necesarias, streamers e imágenes.
 - Actualiza el aviso si Facepunch cambia algo, sin publicar otro.

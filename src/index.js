@@ -122,12 +122,13 @@ export async function revisar(env, ahora = Date.now()) {
 }
 
 // Responde con la última lectura guardada: Discord solo espera 3 segundos.
+// Se revisa cada 8 horas: con más de 9 sin leer, algo falla.
 async function comandoDrops(env, ahora = Date.now()) {
   const lineas = [];
   const lista = [];
   for (const [clave, p] of Object.entries(PLATAFORMAS)) {
     const lectura = JSON.parse((await leerEstado(env, `lectura_${clave}`)) ?? "null");
-    if (!lectura || ahora - lectura.fecha > HORA) lineas.push(`⚠️ No consigo leer la web de ${p.nombre}: ${p.web}`);
+    if (!lectura || ahora - lectura.fecha > 9 * HORA) lineas.push(`⚠️ No consigo leer la web de ${p.nombre}: ${p.web}`);
     const vigentes = (lectura?.campanas ?? []).filter((c) => faseDe(c, ahora) !== "terminada");
     if (lectura && !vigentes.length) lineas.push(`🔴 No hay drops en ${p.nombre}`);
     // Sin galería de imágenes: caben todas las campañas en una respuesta.
